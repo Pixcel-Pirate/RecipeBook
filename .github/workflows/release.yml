@@ -23,11 +23,7 @@ jobs:
           fi
           echo "TAG=$TAG" >> $GITHUB_ENV
       - run: npm ci && VITE_VERSION=$TAG npm run build
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
-          # Shared books: the Supabase project URL and its publishable (public) key, set as repository variables.
-          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-          VITE_SUPABASE_KEY: ${{ vars.SUPABASE_KEY }}
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
 
       - name: Build Windows installer
         run: |

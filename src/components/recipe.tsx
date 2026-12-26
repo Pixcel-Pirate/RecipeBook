@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BookCopy, CalendarPlus, Check, ListChecks, Copy, Download, Heart, Minus, Pencil, Plus, Trash2, X } from "lucide-react";
+import { CalendarPlus, Check, ListChecks, Copy, Download, Heart, Minus, Pencil, Plus, Trash2, X } from "lucide-react";
 import { PlanDialog } from "@/components/planner";
 import { cleanName, type Meal, scaleIngredient } from "@/lib/plan";
 import { ingredientLine, minutes, parseIngredient, type Recipe, toMarkdown } from "@/lib/recipe";
@@ -105,17 +105,13 @@ export { minutes };
 
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
 
-export function RecipeView({ recipe: r, onEdit, onDelete, onFavorite, onPlan, readOnly = false, onCopyToMine }: {
+export function RecipeView({ recipe: r, onEdit, onDelete, onFavorite, onPlan }: {
   recipe: Recipe;
   onEdit: () => void;
   onDelete: () => void;
   onFavorite: () => void;
   onPlan: (date: string, meal: Meal, servings: number) => void;
-  readOnly?: boolean;
-  /** Shown in shared books: copies the recipe into "My recipes". */
-  onCopyToMine?: () => void;
 }) {
-  const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
   const [serves, setServes] = useState(r.servings);
   const [planning, setPlanning] = useState(false);
@@ -158,21 +154,12 @@ export function RecipeView({ recipe: r, onEdit, onDelete, onFavorite, onPlan, re
       </header>
 
       <div className="mt-6 flex flex-wrap gap-2 border-y border-line py-3">
-        {!readOnly && <button type="button" className="btn inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold [&_svg]:size-4" onClick={() => setPlanning(true)}><CalendarPlus /> Plan it</button>}
+        <button type="button" className="btn inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold [&_svg]:size-4" onClick={() => setPlanning(true)}><CalendarPlus /> Plan it</button>
         <button type="button" className={cn(iconBtn, listOpen && "bg-accent-soft text-accent-strong")} aria-expanded={listOpen} onClick={() => setListOpen(!listOpen)}><ListChecks /> Grocery list</button>
-        {!readOnly && (
-          <>
-            <button type="button" className={iconBtn} onClick={onFavorite} aria-pressed={r.favorite} aria-label="Favorite">
-              <Heart className={cn(r.favorite && "fill-accent text-accent")} />
-            </button>
-            <button type="button" className={iconBtn} onClick={onEdit}><Pencil /> Edit</button>
-          </>
-        )}
-        {onCopyToMine && (
-          <button type="button" className={iconBtn} disabled={saved} onClick={() => { onCopyToMine(); setSaved(true); }}>
-            {saved ? <Check /> : <BookCopy />} {saved ? "In my recipes" : "Copy to my recipes"}
-          </button>
-        )}
+        <button type="button" className={iconBtn} onClick={onFavorite} aria-pressed={r.favorite} aria-label="Favorite">
+          <Heart className={cn(r.favorite && "fill-accent text-accent")} />
+        </button>
+        <button type="button" className={iconBtn} onClick={onEdit}><Pencil /> Edit</button>
         <button
           type="button"
           className={iconBtn}
@@ -183,11 +170,9 @@ export function RecipeView({ recipe: r, onEdit, onDelete, onFavorite, onPlan, re
         <button type="button" className={iconBtn} onClick={() => download(`${slug(r.title)}.json`, JSON.stringify(r, null, 2))} aria-label="Download as JSON">
           <Download /> <span className="hidden sm:inline">JSON</span>
         </button>
-        {!readOnly && (
-          <button type="button" className={cn(iconBtn, "ml-auto hover:text-alert")} onClick={() => confirm(`Delete “${r.title}”?`) && onDelete()} aria-label="Delete">
-            <Trash2 />
-          </button>
-        )}
+        <button type="button" className={cn(iconBtn, "ml-auto hover:text-alert")} onClick={() => confirm(`Delete “${r.title}”?`) && onDelete()} aria-label="Delete">
+          <Trash2 />
+        </button>
       </div>
 
       {listOpen && <GroceryList recipe={r} factor={factor} />}
