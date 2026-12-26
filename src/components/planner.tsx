@@ -46,8 +46,8 @@ function WhenFields({ date, meal, setDate, setMeal }: { date: string; meal: Meal
   );
 }
 
-const primary = "btn inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold";
-const soft = "btn-soft inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold whitespace-nowrap";
+const primary = "btn inline-flex h-10 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold";
+const soft = "btn-soft inline-flex h-10 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold whitespace-nowrap";
 
 export function PlanDialog({ title, servings, onPlan, onClose }: { title: string; servings: number; onPlan: (date: string, meal: Meal, servings: number) => void; onClose: () => void }) {
   const [date, setDate] = useState(today());

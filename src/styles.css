@@ -1,53 +1,54 @@
 @import "tailwindcss";
 
-/* Grow-room world: frosted white racks, graphite ink, grow-light violet. Dark = the farm at night. */
+/* Kitchen notebook: warm paper, brown ink, paprika accent. Dark = the kitchen after dinner, lamp on. */
 @theme {
-  --color-bg: #f3f4f7;
-  --color-card: #ffffff;
-  --color-raised: #f7f8fa;
-  --color-field: #ffffff;
-  --color-bar: rgb(255 255 255 / 0.72);
-  --color-ink: #0c0e13;
-  --color-ink-soft: #485061;
-  --color-ink-faint: #667085;
-  --color-line: #e2e5eb;
-  --color-accent: #6d4aff;
-  --color-accent-hi: #7c5cff;
+  --color-bg: #f6f1e9;
+  --color-card: #fffdf9;
+  --color-raised: #f0e9de;
+  --color-field: #fffdf9;
+  --color-bar: rgb(246 241 233 / 0.82);
+  --color-ink: #1f1a14;
+  --color-ink-soft: #574d43;
+  --color-ink-faint: #74685c;
+  --color-line: #e3d9ca;
+  --color-accent: #c2410c;
+  --color-accent-hi: #d0501a;
   --color-accent-ink: #ffffff;
-  --color-accent-soft: #efeaff;
-  --color-accent-strong: #4b2fd6;
-  --color-leaf: #0e8f55;
-  --color-leaf-soft: #e3f6ec;
-  --color-alert: #d0281c;
+  --color-accent-soft: #fae3d3;
+  --color-accent-strong: #9a3412;
+  --color-leaf: #4d7c0f;
+  --color-leaf-soft: #e9f1d8;
+  --color-alert: #b91c1c;
 
-  --font-display: "Geist Variable", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Fraunces Variable", Georgia, "Times New Roman", serif;
   --font-sans: "Geist Variable", "Segoe UI", system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, "Cascadia Mono", monospace;
+  --font-mono: ui-monospace, "Cascadia Mono", monospace;
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --grow: linear-gradient(90deg, #6d4aff, #b14bff 60%, #ff4fd8);
+  --grow: linear-gradient(90deg, #c2410c, #e8890c);
 }
 
 /* Dark tokens, used for "Dark" and for "Auto" when the device is dark. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-bg: #07080b;
-  --color-card: #101218;
-  --color-raised: #161921;
-  --color-field: #0c0e13;
-  --color-bar: rgb(10 11 15 / 0.72);
-  --color-ink: #eef0f5;
-  --color-ink-soft: #a8afbe;
-  --color-ink-faint: #858d9e;
-  --color-line: #232733;
-  --color-accent: #9b85ff;
-  --color-accent-hi: #ad9bff;
-  --color-accent-ink: #0d0a22;
-  --color-accent-soft: #221c45;
-  --color-accent-strong: #c9bdff;
-  --color-leaf: #3fd68a;
-  --color-leaf-soft: #10291d;
-  --color-alert: #ff7466;
+  --color-bg: #15120f;
+  --color-card: #1e1a16;
+  --color-raised: #27221c;
+  --color-field: #191612;
+  --color-bar: rgb(21 18 15 / 0.82);
+  --color-ink: #f3ece3;
+  --color-ink-soft: #c6baac;
+  --color-ink-faint: #a09384;
+  --color-line: #362f28;
+  --color-accent: #ff8a4c;
+  --color-accent-hi: #ffa070;
+  --color-accent-ink: #1f0c02;
+  --color-accent-soft: #3b2417;
+  --color-accent-strong: #ffc29f;
+  --color-leaf: #a3d65c;
+  --color-leaf-soft: #1e2a12;
+  --color-alert: #ff7b6b;
+  --grow: linear-gradient(90deg, #ff8a4c, #ffc04c);
 }
 :root {
   color-scheme: light;
@@ -57,6 +58,7 @@
   html {
     -webkit-font-smoothing: antialiased;
     font-size: 112.5%;
+    -webkit-tap-highlight-color: transparent;
     scrollbar-color: var(--color-line) transparent;
   }
   body {
@@ -88,13 +90,12 @@
 @layer components {
   .display {
     font-family: var(--font-display);
-    font-weight: 650;
-    letter-spacing: -0.025em;
+    font-weight: 600;
+    font-optical-sizing: auto;
+    letter-spacing: -0.015em;
   }
   .tabular {
-    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.01em;
   }
   .btn {
     background: var(--color-accent);
@@ -146,10 +147,10 @@
     color: var(--color-ink-soft);
   }
   .panel {
-    border-radius: 14px;
+    border-radius: 18px;
     border: 1px solid var(--color-line);
     background: var(--color-card);
-    box-shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 12px 32px -20px rgb(16 24 40 / 0.18);
+    box-shadow: 0 1px 2px rgb(60 40 20 / 0.05), 0 14px 34px -22px rgb(60 40 20 / 0.25);
   }
   :root[data-theme="dark"] .panel {
     box-shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset;

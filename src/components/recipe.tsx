@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CalendarPlus, Check, ListChecks, Clock, Copy, Download, Heart, Minus, Pencil, Plus, Trash2, Users, X } from "lucide-react";
+import { CalendarPlus, Check, ListChecks, Copy, Download, Heart, Minus, Pencil, Plus, Trash2, X } from "lucide-react";
 import { PlanDialog } from "@/components/planner";
 import { cleanName, type Meal, scaleIngredient } from "@/lib/plan";
 import { ingredientLine, minutes, parseIngredient, type Recipe, toMarkdown } from "@/lib/recipe";
@@ -90,10 +90,10 @@ export function RecipeEditor({ recipe, onSave, onCancel, saveLabel = "Save" }: {
         </div>
       </div>
       <div className="flex justify-end gap-2">
-        <button type="button" className="btn-soft inline-flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold" onClick={onCancel}>
+        <button type="button" className="btn-soft inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold" onClick={onCancel}>
           <X className="size-4" /> Cancel
         </button>
-        <button type="submit" className="btn inline-flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold">
+        <button type="submit" className="btn inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold">
           <Check className="size-4" /> {saveLabel}
         </button>
       </div>
@@ -116,89 +116,95 @@ export function RecipeView({ recipe: r, onEdit, onDelete, onFavorite, onPlan }: 
   const [serves, setServes] = useState(r.servings);
   const [planning, setPlanning] = useState(false);
   const [listOpen, setListOpen] = useState(false);
+  const [broken, setBroken] = useState(false);
   const factor = r.servings && serves ? serves / r.servings : 1;
   const isLink = /^https?:\/\//.test(r.source);
-  const iconBtn = "btn-soft inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold [&_svg]:size-4";
+  const iconBtn = "btn-soft inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold [&_svg]:size-4";
+
+  const photo = /^https:\/\//.test(r.image) && !broken;
 
   return (
-    <article className="panel rise-in p-4 sm:p-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
+    <article className="rise-in">
+      <header className={cn("grid items-center gap-6", photo && "md:grid-cols-[minmax(0,1fr)_22rem]")}>
         <div>
-          <h2 className="display text-3xl tracking-tight">{r.title}</h2>
+          {r.tags.length > 0 && <p className="mb-2 text-sm font-semibold tracking-wide text-accent uppercase">{r.tags.slice(0, 3).join(" · ")}</p>}
+          <h2 className="display text-4xl leading-[1.1] sm:text-5xl">{r.title}</h2>
           {r.source && (
-            <p className="mt-1 text-sm text-ink-soft">
+            <p className="mt-2 text-ink-soft">
               From {isLink ? <a className="underline hover:text-accent" href={r.source} target="_blank" rel="noreferrer">{host(r.source)}</a> : r.source}
             </p>
           )}
+          <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-3">
+            {r.servings > 0 && (
+              <div>
+                <dt className="label">Serves</dt>
+                <dd className="inline-flex items-center rounded-full border border-line bg-field">
+                  <button type="button" className="grid size-8 place-items-center hover:text-accent" aria-label="Fewer servings" onClick={() => setServes(Math.max(1, serves - 1))}><Minus className="size-4" /></button>
+                  <span className="tabular min-w-6 text-center text-lg font-semibold" aria-live="polite">{serves}</span>
+                  <button type="button" className="grid size-8 place-items-center hover:text-accent" aria-label="More servings" onClick={() => setServes(serves + 1)}><Plus className="size-4" /></button>
+                  {serves !== r.servings && <button type="button" className="pr-3 text-xs text-ink-soft underline" onClick={() => setServes(r.servings)}>reset</button>}
+                </dd>
+              </div>
+            )}
+            {r.prepTime > 0 && <div><dt className="label">Prep</dt><dd className="tabular text-lg font-semibold">{minutes(r.prepTime)}</dd></div>}
+            {r.cookTime > 0 && <div><dt className="label">Cook</dt><dd className="tabular text-lg font-semibold">{minutes(r.cookTime)}</dd></div>}
+          </dl>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={iconBtn} onClick={onFavorite} aria-pressed={r.favorite} aria-label="Favorite">
-            <Heart className={cn(r.favorite && "fill-accent text-accent")} />
-          </button>
-          <button type="button" className="btn inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold [&_svg]:size-4" onClick={() => setPlanning(true)}><CalendarPlus /> Plan</button>
-          <button type="button" className={cn(iconBtn, listOpen && "bg-accent-soft text-accent-strong")} aria-expanded={listOpen} onClick={() => setListOpen(!listOpen)}><ListChecks /> Grocery list</button>
-          <button type="button" className={iconBtn} onClick={onEdit}><Pencil /> Edit</button>
-          <button
-            type="button"
-            className={iconBtn}
-            onClick={async () => { await navigator.clipboard.writeText(toMarkdown(r)); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
-          >
-            {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy"}
-          </button>
-          <button type="button" className={iconBtn} onClick={() => download(`${slug(r.title)}.json`, JSON.stringify(r, null, 2))}>
-            <Download /> JSON
-          </button>
-          <button type="button" className={cn(iconBtn, "hover:text-alert")} onClick={() => confirm(`Delete “${r.title}”?`) && onDelete()} aria-label="Delete">
-            <Trash2 />
-          </button>
-        </div>
+        {photo && <img src={r.image} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="aspect-[4/3] w-full rounded-[18px] object-cover shadow-lg" />}
       </header>
+
+      <div className="mt-6 flex flex-wrap gap-2 border-y border-line py-3">
+        <button type="button" className="btn inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold [&_svg]:size-4" onClick={() => setPlanning(true)}><CalendarPlus /> Plan it</button>
+        <button type="button" className={cn(iconBtn, listOpen && "bg-accent-soft text-accent-strong")} aria-expanded={listOpen} onClick={() => setListOpen(!listOpen)}><ListChecks /> Grocery list</button>
+        <button type="button" className={iconBtn} onClick={onFavorite} aria-pressed={r.favorite} aria-label="Favorite">
+          <Heart className={cn(r.favorite && "fill-accent text-accent")} />
+        </button>
+        <button type="button" className={iconBtn} onClick={onEdit}><Pencil /> Edit</button>
+        <button
+          type="button"
+          className={iconBtn}
+          onClick={async () => { await navigator.clipboard.writeText(toMarkdown(r)); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
+        >
+          {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy"}
+        </button>
+        <button type="button" className={iconBtn} onClick={() => download(`${slug(r.title)}.json`, JSON.stringify(r, null, 2))} aria-label="Download as JSON">
+          <Download /> <span className="hidden sm:inline">JSON</span>
+        </button>
+        <button type="button" className={cn(iconBtn, "ml-auto hover:text-alert")} onClick={() => confirm(`Delete “${r.title}”?`) && onDelete()} aria-label="Delete">
+          <Trash2 />
+        </button>
+      </div>
 
       {listOpen && <GroceryList recipe={r} factor={factor} />}
 
-      <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-soft">
-        {r.servings > 0 && (
-          <span className="inline-flex items-center gap-1.5">
-            <Users className="size-4" /> Serves
-            <span className="inline-flex items-center rounded-lg border border-line bg-field">
-              <button type="button" className="px-2 py-0.5 hover:text-accent" aria-label="Fewer servings" onClick={() => setServes(Math.max(1, serves - 1))}><Minus className="size-3.5" /></button>
-              <span className="min-w-6 text-center font-semibold text-ink" aria-live="polite">{serves}</span>
-              <button type="button" className="px-2 py-0.5 hover:text-accent" aria-label="More servings" onClick={() => setServes(serves + 1)}><Plus className="size-3.5" /></button>
-            </span>
-            {serves !== r.servings && <button type="button" className="text-xs underline" onClick={() => setServes(r.servings)}>reset</button>}
-          </span>
-        )}
-        {r.prepTime > 0 && <span className="inline-flex items-center gap-1.5"><Clock className="size-4" /> Prep {minutes(r.prepTime)}</span>}
-        {r.cookTime > 0 && <span className="inline-flex items-center gap-1.5"><Clock className="size-4" /> Cook {minutes(r.cookTime)}</span>}
-      </div>
-      {r.tags.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {r.tags.map((t) => <span key={t} className="chip px-2.5 py-0.5 text-xs font-medium">{t}</span>)}
-        </div>
-      )}
-
-      <div className="mt-6 grid gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <section>
-          <h3 className="display text-lg">Ingredients</h3>
-          <ul className="mt-2 space-y-1.5">
+      <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <section className="self-start rounded-[18px] bg-raised p-5 lg:sticky lg:top-24">
+          <h3 className="display text-2xl">Ingredients</h3>
+          <ul className="mt-3">
             {r.ingredients.map((ing) => scaleIngredient(ing, factor)).map((i, n) => (
-              <li key={n} className="flex gap-2 border-b border-line/70 pb-1.5">
-                <span className="tabular min-w-16 font-medium text-accent">{[i.amount, i.unit].filter(Boolean).join(" ")}</span>
+              <li key={n} className="flex gap-3 border-b border-line py-2 last:border-0">
+                <span className="tabular min-w-16 shrink-0 font-semibold text-accent">{[i.amount, i.unit].filter(Boolean).join(" ")}</span>
                 <span>{i.name}</span>
               </li>
             ))}
           </ul>
         </section>
         <section>
-          <h3 className="display text-lg">Steps</h3>
-          <ol className="mt-2 space-y-3">
+          <h3 className="display text-2xl">Method</h3>
+          <ol className="mt-4 space-y-6">
             {r.instructions.map((s, n) => (
-              <li key={n} className="flex gap-3">
-                <span className="display tabular grid size-7 shrink-0 place-items-center rounded-lg bg-accent-soft text-sm text-accent-strong">{n + 1}</span>
-                <p className="pt-0.5 leading-relaxed">{s}</p>
+              <li key={n} className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-3">
+                <span className="display tabular text-3xl leading-none text-accent">{n + 1}</span>
+                <p className="text-[1.05rem] leading-relaxed">{s}</p>
               </li>
             ))}
           </ol>
+          {r.notes && (
+            <section className="mt-8 border-l-4 border-accent pl-5">
+              <h3 className="display text-xl">Notes</h3>
+              <p className="mt-2 whitespace-pre-line leading-relaxed text-ink-soft">{r.notes}</p>
+            </section>
+          )}
         </section>
       </div>
       {planning && (
@@ -208,12 +214,6 @@ export function RecipeView({ recipe: r, onEdit, onDelete, onFavorite, onPlan }: 
           onClose={() => setPlanning(false)}
           onPlan={(date, meal, servings) => { onPlan(date, meal, servings); setPlanning(false); }}
         />
-      )}
-      {r.notes && (
-        <section className="mt-6 rounded-lg bg-accent/8 p-4">
-          <h3 className="display text-accent">Notes</h3>
-          <p className="mt-1 whitespace-pre-line text-sm leading-relaxed">{r.notes}</p>
-        </section>
       )}
     </article>
   );
@@ -229,7 +229,7 @@ function GroceryList({ recipe: r, factor }: { recipe: Recipe; factor: number }) 
   const toggle = (k: string) => save(have.has(k) ? [...have].filter((x) => x !== k) : [...have, k]);
 
   return (
-    <section className="rise-in mt-5 rounded-xl border border-line bg-raised p-4" aria-label="Grocery list">
+    <section className="rise-in mt-5 rounded-[18px] border border-line bg-card p-5" aria-label="Grocery list">
       <div className="flex items-center justify-between gap-3">
         <h3 className="display text-base whitespace-nowrap">Grocery list</h3>
         <p className="tabular text-sm text-ink-soft" aria-live="polite">{got} of {items.length} in the kitchen</p>
