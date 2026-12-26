@@ -72,9 +72,9 @@ function dimension(unit: string): ["vol" | "wt" | string, number] {
   return [u, 1];
 }
 
-/** Shopping name: "butter, melted" → "butter". */
 /** "Cayenne pepper (optional, for heat), ground" -> "Cayenne pepper": drop notes in brackets, then anything after a comma. */
 export const cleanName = (name: string) => name.replace(/\([^)]*\)?/g, "").split(",")[0].replace(/\s+/g, " ").trim();
+/** Shopping key: "Butter, melted" -> "butter". */
 export const baseName = (name: string) => cleanName(name).toLowerCase();
 
 // ---- aisles
