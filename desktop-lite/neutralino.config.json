@@ -8,7 +8,7 @@
   "enableServer": true,
   "enableNativeAPI": true,
   "tokenSecurity": "one-time",
-  "nativeAllowList": ["filesystem.writeBinaryFile", "os.execCommand", "app.exit"],
+  "nativeAllowList": ["filesystem.writeBinaryFile", "os.execCommand", "app.exit", "os.showFolderDialog", "filesystem.readFile", "filesystem.writeFile", "filesystem.readDirectory", "filesystem.createDirectory", "filesystem.remove"],
   "logging": { "enabled": false, "writeToLogFile": false },
   "modes": {
     "window": {

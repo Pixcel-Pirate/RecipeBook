@@ -128,12 +128,13 @@ function ItemDialog({ item, recipe, onSave, onRemove, onOpen, onClose }: {
   );
 }
 
-export function PlannerView({ recipes, kitchen, setKitchen, onOpenRecipe, onShop }: {
+export function PlannerView({ recipes, kitchen, setKitchen, onOpenRecipe, onShop, readOnly = false }: {
   recipes: Recipe[];
   kitchen: Kitchen;
   setKitchen: (k: Kitchen) => void;
   onOpenRecipe: (id: string) => void;
   onShop: (from: string, to: string) => void;
+  readOnly?: boolean;
 }) {
   const [start, setStart] = useState(() => weekStart(today()));
   const [adding, setAdding] = useState<string | null>(null);
@@ -187,9 +188,9 @@ export function PlannerView({ recipes, kitchen, setKitchen, onOpenRecipe, onShop
                           <button
                             key={p.id}
                             type="button"
-                            draggable
+                            draggable={!readOnly}
                             onDragStart={(e) => e.dataTransfer.setData("text/plan-item", p.id)}
-                            onClick={() => setEditing(p)}
+                            onClick={() => (readOnly ? r && onOpenRecipe(r.id) : setEditing(p))}
                             className={cn("w-full border-b border-line/70 px-1 py-1.5 text-left text-sm leading-snug transition-colors last:border-0 hover:text-accent active:cursor-grabbing", !r && "italic text-ink-soft")}
                           >
                             {r?.title ?? p.note ?? "Removed recipe"}
@@ -201,9 +202,9 @@ export function PlannerView({ recipes, kitchen, setKitchen, onOpenRecipe, onShop
                   );
                 })}
               </div>
-              <button type="button" className="mt-2 inline-flex items-center justify-center gap-1 rounded-lg py-1.5 text-sm text-ink-soft hover:bg-accent/10 hover:text-accent" onClick={() => setAdding(d)}>
+              {!readOnly && <button type="button" className="mt-2 inline-flex items-center justify-center gap-1 rounded-lg py-1.5 text-sm text-ink-soft hover:bg-accent/10 hover:text-accent" onClick={() => setAdding(d)}>
                 <Plus className="size-4" /> Add
-              </button>
+              </button>}
             </section>
           );
         })}
@@ -230,11 +231,12 @@ export function addToPlan(k: Kitchen, recipeId: string, date: string, meal: Meal
   return { ...k, plan: [...k.plan, { id: uid(), date, meal, recipeId, servings }] };
 }
 
-export function ShoppingView({ recipes, kitchen, setKitchen, range }: {
+export function ShoppingView({ recipes, kitchen, setKitchen, range, readOnly = false }: {
   recipes: Recipe[];
   kitchen: Kitchen;
   setKitchen: (k: Kitchen) => void;
   range: [string, string];
+  readOnly?: boolean;
 }) {
   const [[from, to], setRange] = useState(range);
   const [item, setItem] = useState("");
@@ -288,10 +290,10 @@ export function ShoppingView({ recipes, kitchen, setKitchen, range }: {
         </div>
       </div>
 
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); addItem(); }}>
+      {!readOnly && <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); addItem(); }}>
         <input className="field" value={item} onChange={(e) => setItem(e.target.value)} placeholder="Add an item: paper towels, coffee…" aria-label="Add an item" />
         <button type="submit" className={primary}><Plus className="size-4" /> Add</button>
-      </form>
+      </form>}
 
       {!lines.length && (
         <div className="rounded-xl border border-dashed border-line p-10 text-center text-ink-soft">

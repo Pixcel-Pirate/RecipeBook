@@ -4,6 +4,8 @@ import { ArrowLeft, BookOpen, CalendarDays, ChefHat, Clock, ShoppingBasket, Down
 import { RecipeEditor, RecipeView, download, minutes } from "@/components/recipe";
 import { addToPlan, PlannerView, ShoppingView, today } from "@/components/planner";
 import { UpdatePrompt } from "@/components/update";
+import { BookButton, BooksDialog } from "@/components/books";
+import { type Book, SYNC, useBookSync } from "@/lib/sync";
 import { type ThemeChoice, useTheme } from "@/lib/theme";
 import { emptyKitchen, type Kitchen, type Meal, weekStart, addDays } from "@/lib/plan";
 import { parseAny, type Recipe, toMarkdown } from "@/lib/recipe";
@@ -27,9 +29,29 @@ Instructions
 
 type Tab = "import" | "library" | "planner" | "shopping";
 
+const LOCAL = { recipes: "recipe-importer-library", kitchen: "recipe-book-kitchen" };
+const keysOf = (id: string) => (id ? { recipes: `rb-${id}-recipes`, kitchen: `rb-${id}-kitchen` } : LOCAL);
+
 export function App() {
-  const [library, setLibrary] = useStored<Recipe[]>("recipe-importer-library", () => []);
-  const [kitchen, setKitchen] = useStored<Kitchen>("recipe-book-kitchen", emptyKitchen);
+  const [books, setBooksNow] = useStored<Book[]>("recipe-book-shared", () => []);
+  const [activeId, setActiveId] = useStored("recipe-book-active", () => "");
+  const book = (SYNC && books.find((b) => b.id === activeId)) || null;
+  const keys = keysOf(book?.id ?? "");
+  const [library, setLibrary] = useStored<Recipe[]>(keys.recipes, () => []);
+  const [kitchen, setKitchen] = useStored<Kitchen>(keys.kitchen, emptyKitchen);
+  const sync = useBookSync(book, library, setLibrary, kitchen, setKitchen);
+  const readOnly = book?.role === "viewer";
+  const [booksOpen, setBooksOpen] = useState(false);
+  /** Forgetting a book also drops this device's copy of it. */
+  const setBooks = (next: Book[]) => {
+    for (const b of books) if (!next.some((n) => n.id === b.id)) Object.values(keysOf(b.id)).forEach((k) => localStorage.removeItem(k));
+    setBooksNow(next);
+  };
+  const switchBook = (id: string) => go(() => { setActiveId(id); setOpenIdNow(""); setTabNow("library"); scrollTo(0, 0); });
+  const copyToMine = (r: Recipe) => {
+    const mine: Recipe[] = JSON.parse(localStorage.getItem(LOCAL.recipes) ?? "[]");
+    localStorage.setItem(LOCAL.recipes, JSON.stringify([r, ...mine.filter((m) => m.id !== r.id)]));
+  };
   const [tab, setTabNow] = useState<Tab>(library.length ? "library" : "import");
   const [openId, setOpenIdNow] = useState("");
   /** Section and page changes animate through a view transition where the browser has one. */
@@ -57,6 +79,7 @@ export function App() {
     ["shopping", "Shopping", ShoppingBasket],
     ["import", "Add", Plus],
   ] as const;
+  const phoneTabs = readOnly ? tabs.slice(0, 3) : tabs;
 
   return (
     <div className="min-h-screen pb-28 md:pb-16">
@@ -64,7 +87,7 @@ export function App() {
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
           <button type="button" className="flex items-center gap-2.5" onClick={() => { setTab("library"); setOpenId(""); }}>
             <img src="./favicon.svg" alt="" className="size-8" />
-            <span className="display text-xl">Recipe Book</span>
+            <span className={cn("display text-xl", SYNC && "hidden sm:inline")}>Recipe Book</span>
           </button>
           <nav className="hidden items-center gap-1 md:flex" aria-label="Sections">
             {tabs.slice(0, 3).map(([id, label, Icon]) => (
@@ -80,10 +103,11 @@ export function App() {
               </button>
             ))}
           </nav>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex min-w-0 items-center gap-2">
+            {SYNC && <BookButton book={book} sync={sync} onClick={() => setBooksOpen(true)} />}
             <UpdatePrompt />
             <ThemeButton />
-            <button type="button" className="btn hidden h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold md:inline-flex" onClick={() => setTab("import")}>
+            <button type="button" className={cn("btn hidden h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold md:inline-flex", readOnly && "md:hidden")} onClick={() => setTab("import")}>
               <Plus className="size-4" /> Add recipe
             </button>
           </div>
@@ -92,8 +116,8 @@ export function App() {
 
       {/* Phones: thumb-reach tab bar. */}
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-bar pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden" aria-label="Sections">
-        <div className="grid grid-cols-4">
-          {tabs.map(([id, label, Icon]) => (
+        <div className={cn("grid", readOnly ? "grid-cols-3" : "grid-cols-4")}>
+          {phoneTabs.map(([id, label, Icon]) => (
             <button
               key={id}
               type="button"
@@ -109,7 +133,11 @@ export function App() {
       </nav>
 
       <main className="mx-auto max-w-6xl px-4 pt-6 sm:px-6 sm:pt-8" style={{ viewTransitionName: "work" }}>
-        {tab === "import" && <ImportView onSave={(rs) => { save(rs); setTabNow("library"); setOpenIdNow(rs.length === 1 ? rs[0].id : ""); }} />}
+        {book && sync.status === "offline" && (
+          <p role="status" className="mb-5 rounded-xl bg-accent-soft px-4 py-3 text-sm text-accent-strong">{sync.error} Your changes are kept here and saved when the folder is back.</p>
+        )}
+        {readOnly && tab === "library" && !openId && <p className="mb-5 text-sm text-ink-soft">You can view <b>{book!.name}</b>. Copy any recipe into your own book to change it.</p>}
+        {tab === "import" && !readOnly && <ImportView onSave={(rs) => { save(rs); setTabNow("library"); setOpenIdNow(rs.length === 1 ? rs[0].id : ""); }} />}
         {tab === "library" && (
           <LibraryView
             library={library}
@@ -119,6 +147,8 @@ export function App() {
             openId={openId}
             setOpenId={setOpenId}
             onPlan={(id, date, meal, servings) => setKitchen(addToPlan(kitchen, id, date, meal, servings))}
+            readOnly={readOnly}
+            onCopyToMine={book ? copyToMine : undefined}
           />
         )}
         {tab === "planner" && (
@@ -128,10 +158,21 @@ export function App() {
             setKitchen={setKitchen}
             onOpenRecipe={(id) => go(() => { setOpenIdNow(id); setTabNow("library"); scrollTo(0, 0); })}
             onShop={(from, to) => { setRange([from, to]); setTab("shopping"); }}
+            readOnly={readOnly}
           />
         )}
-        {tab === "shopping" && <ShoppingView key={range.join()} recipes={library} kitchen={kitchen} setKitchen={setKitchen} range={range} />}
+        {tab === "shopping" && <ShoppingView key={range.join()} recipes={library} kitchen={kitchen} setKitchen={setKitchen} range={range} readOnly={readOnly} />}
       </main>
+      {booksOpen && (
+        <BooksDialog
+          books={books}
+          setBooks={setBooks}
+          active={book}
+          setActive={switchBook}
+          onClose={() => setBooksOpen(false)}
+          copyLocal={(b) => { const k = keysOf(b.id); localStorage.setItem(k.recipes, localStorage.getItem(LOCAL.recipes) ?? "[]"); localStorage.setItem(k.kitchen, localStorage.getItem(LOCAL.kitchen) ?? JSON.stringify(emptyKitchen())); }}
+        />
+      )}
     </div>
   );
 }
@@ -263,7 +304,7 @@ function ImportView({ onSave }: { onSave: (rs: Recipe[]) => void }) {
   );
 }
 
-function LibraryView({ library, setLibrary, save, onImport, openId, setOpenId, onPlan }: {
+function LibraryView({ library, setLibrary, save, onImport, openId, setOpenId, onPlan, readOnly, onCopyToMine }: {
   library: Recipe[];
   setLibrary: (rs: Recipe[]) => void;
   save: (rs: Recipe[]) => void;
@@ -271,6 +312,8 @@ function LibraryView({ library, setLibrary, save, onImport, openId, setOpenId, o
   openId: string;
   setOpenId: (id: string) => void;
   onPlan: (recipeId: string, date: string, meal: Meal, servings: number) => void;
+  readOnly: boolean;
+  onCopyToMine?: (r: Recipe) => void;
 }) {
   const [q, setQ] = useState("");
   const [tag, setTag] = useState("");
@@ -290,9 +333,9 @@ function LibraryView({ library, setLibrary, save, onImport, openId, setOpenId, o
     return (
       <div className="mx-auto max-w-md py-16 text-center">
         <div className="mx-auto grid size-20 place-items-center rounded-full bg-accent-soft"><ChefHat className="size-9 text-accent" /></div>
-        <h2 className="display mt-5 text-3xl">Your book is empty</h2>
-        <p className="mt-2 text-ink-soft">Paste a recipe from anywhere and it becomes a clean card.</p>
-        <button type="button" className="btn mt-6 inline-flex h-11 items-center gap-2 rounded-full px-5 font-semibold" onClick={onImport}><Plus className="size-4" /> Add your first recipe</button>
+        <h2 className="display mt-5 text-3xl">{readOnly ? "Nothing here yet" : "Your book is empty"}</h2>
+        <p className="mt-2 text-ink-soft">{readOnly ? "Recipes show up here as soon as someone adds them." : "Paste a recipe from anywhere and it becomes a clean card."}</p>
+        {!readOnly && <button type="button" className="btn mt-6 inline-flex h-11 items-center gap-2 rounded-full px-5 font-semibold" onClick={onImport}><Plus className="size-4" /> Add your first recipe</button>}
       </div>
     );
 
@@ -312,6 +355,8 @@ function LibraryView({ library, setLibrary, save, onImport, openId, setOpenId, o
             onEdit={() => setEditing(true)}
             onFavorite={() => save([{ ...open, favorite: !open.favorite }])}
             onDelete={() => { setLibrary(library.filter((r) => r.id !== open.id)); setOpenId(""); }}
+            readOnly={readOnly}
+            onCopyToMine={onCopyToMine && (() => onCopyToMine(open))}
           />
         )}
       </div>
@@ -344,7 +389,7 @@ function LibraryView({ library, setLibrary, save, onImport, openId, setOpenId, o
         <span className="mr-1 text-sm text-ink-faint">Back up your book</span>
         <SmallBtn onClick={() => download("recipes.json", JSON.stringify(library, null, 2))}><Download className="size-4" /> JSON</SmallBtn>
         <SmallBtn onClick={() => download("recipes.md", `# Recipes\n\n${library.map(toMarkdown).join("\n\n---\n\n")}\n`, "text/markdown")}><Download className="size-4" /> Markdown</SmallBtn>
-        <SmallBtn onClick={() => confirm(`Delete all ${library.length} recipes? Export them first if you want a copy.`) && setLibrary([])}><Trash2 className="size-4" /> Clear</SmallBtn>
+        {!readOnly && <SmallBtn onClick={() => confirm(`Delete all ${library.length} recipes? Export them first if you want a copy.`) && setLibrary([])}><Trash2 className="size-4" /> Clear</SmallBtn>}
       </div>
     </div>
   );
