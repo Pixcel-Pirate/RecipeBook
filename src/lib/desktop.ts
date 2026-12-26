@@ -21,7 +21,7 @@ export function connectDesktop() {
 }
 
 /**
- * Same as Stancebook: download the release's installer to %TEMP%, start it silently (/S) and quit.
+ * Download the release's installer to %TEMP%, start it silently (/S) and quit.
  * The installer waits for the app to close, replaces the program and its files, and reopens it on the new version.
  * Recipes, plan and lists live in the app's storage, which the installer doesn't touch.
  */
