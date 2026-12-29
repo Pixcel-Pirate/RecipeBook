@@ -13,7 +13,7 @@ pixcel and their household: home cooks who collect recipes from websites, messag
 A local-first recipe book in the spirit of Plan to Eat: paste or open a recipe and it becomes a clean card; plan meals by day and mealtime; get one merged shopping list grouped by aisle. Success is that the weekly loop (recipe book, then planner, then shopping list) runs without an account, a subscription or a server.
 
 ## Positioning
-Everything stays on the user's machine. No sign-in, no cloud, no subscription; the user's recipes are files they can export and share.
+Everything stays on the user's machine. No sign-in, no app server, no subscription. Shared books (2026-12-26) are plain files in a folder the user shares through their own cloud drive; the drive's sharing decides who can edit or only view. pixcel ruled out Supabase.
 
 ## Operating Context
 - Recipes arrive as messy pasted text, saved web pages, or shared JSON files.

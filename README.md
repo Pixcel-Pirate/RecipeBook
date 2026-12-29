@@ -41,6 +41,7 @@ No account, no subscription. Recipe Book takes recipes from anywhere and turns t
 - **Library:** search by title, tag or ingredient, filter by tag or favorites, scale servings up or down, and copy any recipe as Markdown.
 - **Planner:** a week calendar with breakfast, lunch, dinner and snack. Plan a recipe from its page or with **Add** on any day, set servings per meal, drag meals to another day, and add notes like "eating out".
 - **Shopping list:** pick a date range and every planned recipe's ingredients are scaled, combined (1 cup + 2 tbsp milk becomes 1 1/8 cups) and grouped by aisle. Tick items off as you shop, add your own items, and move an item to another aisle: it remembers next time.
+- **Shared books (Windows app):** make a shared book in a folder in OneDrive, Dropbox or Google Drive, then share that folder like any other. Everyone who has the folder sees the same recipes, plan and shopping list, and changes show up within seconds of the drive syncing them. Give people **Can edit** or **Can view** when you share the folder; view-only people can't change the book but can copy recipes into their own. Nobody needs an account with Recipe Book.
 - **Export:** download one recipe or the whole library as JSON, or everything as one Markdown file. The JSON can be imported back here, or into the Recipe Book app.
 
 ## Install
@@ -51,7 +52,7 @@ No account, no subscription. Recipe Book takes recipes from anywhere and turns t
 
 ## Privacy
 
-No accounts, no tracking, no ads. Your recipes stay on your own computer. The app only goes online to read a link you give it and to check GitHub for a new version.
+No accounts, no tracking, no ads. Your recipes stay on your own computer. The app only goes online to read a link you give it and to check GitHub for a new version. Shared books are plain files in a folder you choose; your cloud drive moves them, and Recipe Book never sends them anywhere itself.
 
 ## Build from source
 
