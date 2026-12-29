@@ -44,6 +44,14 @@ const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 const stripBullet = (s: string) => s.replace(/^\s*(?:[-*•▢□◦·]|\[\s?\])\s*/, "");
 const stripStepNo = (s: string) => s.replace(/^\s*(?:step\s*)?\d+\s*[.):-]\s*/i, "");
 
+// Social captions: 1️⃣ → "1.", other emoji dropped (they're bullets or decoration), lines of only #hashtags kept aside as tags.
+const KEYCAP = /([0-9])\uFE0F?\u20E3/g;
+const EMOJI = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}]\uFE0F?(?:\u200D[\p{Extended_Pictographic}]\uFE0F?)*/gu;
+const tidyLine = (s: string) => s.replace(/🔟/g, "10.").replace(KEYCAP, "$1.").replace(EMOJI, " ").replace(/[\uFE0F\u200D]/g, "").replace(/^(\d+)\.\s*\.?/, "$1. ").replace(/\s*\b(?:full )?recipe (?:below|down below)\b[\s:!.]*$/i, "").replace(/\s+/g, " ").trim();
+// "Follow @cook for more", "Save this for later", "Link in bio": not part of the recipe.
+const FILLER = /^(?:follow (?:@|me\b|us\b|for more).*|(?:save|share|send) this\b.*|tag (?:a|your) (?:friend|bestie|partner)\b.*|comment\b.*\b(?:below|"|recipe|word)\b.*|.*\blink in (?:my |the )?bio\b.*|@[\w.]+)$/i;
+const HASHTAGS = /^(?:#[\p{L}\p{N}_]+[\s.,]*)+$/u;
+
 export function parseIngredient(line: string): Ingredient {
   let s = clean(stripBullet(line).replace(/[½⅓⅔¼¾⅛⅜⅝⅞]/g, (f) => ` ${FRACTIONS[f]}`));
   const m = s.match(AMOUNT);
@@ -86,8 +94,8 @@ export function blankRecipe(): Recipe {
 }
 
 const HEAD = {
-  ingredients: /^(?:ingredients?|you(?:'ll)? need|what you need)\b[\s:]*$/i,
-  instructions: /^(?:instructions?|directions?|method|steps|preparation|how to make it)\b[\s:]*$/i,
+  ingredients: /^(?:ingredients?|you(?:'ll| will)? need|what you(?:'ll)? need)\b[\s:]*(?:\([^)]*\))?[\s:]*$/i,
+  instructions: /^(?:instructions?|directions?|method|steps|preparation|how to make it)\b[\s:]*(?:\([^)]*\))?[\s:]*$/i,
   notes: /^(?:notes?|tips?|cook'?s notes?)\b[\s:]*$/i,
 };
 
@@ -95,13 +103,15 @@ const HEAD = {
 export function parseText(text: string): Recipe {
   const r = blankRecipe();
   text = text.replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = text.split(/\r?\n/).map(tidyLine).filter(Boolean);
   let section: "head" | "ingredients" | "instructions" | "notes" = "head";
   let headings = false;
   const loose: string[] = [];
   const notes: string[] = [];
 
   for (const line of lines) {
+    if (FILLER.test(line)) continue;
+    if (HASHTAGS.test(line)) { r.tags.push(...(line.match(/#[\p{L}\p{N}_]+/gu) ?? []).map((t) => t.slice(1).toLowerCase())); continue; }
     const label = line.replace(/[:\s]+$/, "");
     if (HEAD.ingredients.test(label)) { section = "ingredients"; headings = true; continue; }
     if (HEAD.instructions.test(label)) { section = "instructions"; headings = true; continue; }
@@ -133,7 +143,7 @@ export function parseText(text: string): Recipe {
     else r.instructions.push(clean(stripStepNo(stripBullet(line))));
   }
   r.notes = notes.join("\n\n");
-  r.tags = [...new Set(r.tags)];
+  r.tags = [...new Set(r.tags)].slice(0, 12);
   return r;
 }
 
@@ -151,7 +161,9 @@ function findRecipeNode(node: Json): Json | null {
 
 const text = (v: Json): string => (typeof v === "string" ? v : v?.text ?? v?.name ?? "");
 const decode = (s: string) =>
-  clean(s.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))));
+  clean(s.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))));
+// Like decode, but keeps line breaks: captions are laid out line by line.
+const decodeLines = (s: string) => s.split(/\r?\n/).map(decode).join("\n");
 
 function steps(v: Json): string[] {
   if (!v) return [];
@@ -184,6 +196,27 @@ export function parseHtml(html: string, url = ""): Recipe | null {
     return r;
   }
   return null;
+}
+
+/** An Instagram post or reel link → its plain post address, or "" if it isn't one. Share links carry tracking (?igsh=…), dropped here. */
+export function instagramUrl(link: string): string {
+  const m = link.trim().match(/^https?:\/\/(?:www\.|m\.)?instagram\.com\/(?:[\w.]+\/)?(p|reels?|tv)\/([\w-]+)/i);
+  return m ? `https://www.instagram.com/${m[1].toLowerCase() === "p" ? "p" : "reel"}/${m[2]}/` : "";
+}
+
+/** An Instagram post page: the caption (from its share preview tags) read as recipe text. Null if there's no caption. */
+export function parseInstagram(html: string, url = ""): Recipe | null {
+  const meta = (key: string) => html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${key}["'][^>]*content=(["'])([\\s\\S]*?)\\1`, "i"))?.[2]
+    ?? html.match(new RegExp(`<meta[^>]+content=(["'])([\\s\\S]*?)\\1[^>]*(?:property|name)=["']${key}["']`, "i"))?.[2] ?? "";
+  // og:description is `12 likes, 3 comments - cook on May 1, 2026: "caption".`; og:title is `Cook on Instagram: "caption"`.
+  const raw = decodeLines(meta("og:description") || meta("description") || meta("og:title"));
+  const caption = raw.match(/^[^"]*?(?:\bon [A-Z][a-z]+ \d{1,2}, \d{4}|on Instagram)\s*:\s*"([\s\S]*)"\s*\.?\s*$/)?.[1] ?? raw;
+  if (!caption.trim()) return null;
+  const r = parseText(caption);
+  r.source = url;
+  // A caption's first line is often a long hook sentence: keep it whole in the notes, shorten the title.
+  if (r.title.length > 80) { r.notes = [r.title, r.notes].filter(Boolean).join("\n\n"); r.title = r.title.slice(0, 80).replace(/\s+\S*$/, "") + "…"; }
+  return r;
 }
 
 /** Recipes exported from this app (or the Recipe Book spec): one object or an array. */
@@ -219,6 +252,7 @@ export function parseJson(raw: string): Recipe[] {
 export function parseAny(input: string, url = ""): Recipe[] {
   const s = input.trim();
   if (/^[[{]/.test(s)) { try { const list = parseJson(s); if (list.length) return list; } catch { /* not JSON, treat as text */ } }
+  if (instagramUrl(url) && /<meta/i.test(s)) { const r = parseInstagram(s, instagramUrl(url)); if (r) return [r]; }
   if (/<script|<html|<!doctype/i.test(s)) { const r = parseHtml(s, url); if (r) return [r]; }
   return [parseText(s)];
 }

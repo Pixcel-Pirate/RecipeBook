@@ -1,6 +1,6 @@
 // npm test — checks the recipe parser on a messy paste, a recipe web page, and an export round trip.
 import assert from "node:assert/strict";
-import { parseAny, parseIngredient, parseMinutes, toMarkdown } from "../src/lib/recipe.ts";
+import { instagramUrl, parseAny, parseIngredient, parseMinutes, toMarkdown } from "../src/lib/recipe.ts";
 
 assert.deepEqual(parseIngredient("1 ½ cups all-purpose flour"), { amount: "1 1/2", unit: "cups", name: "all-purpose flour" });
 assert.deepEqual(parseIngredient("- 2 Tbsp. butter, melted"), { amount: "2", unit: "tbsp", name: "butter, melted" });
@@ -114,3 +114,31 @@ assert.equal(list.at(-1)!.name, "paper towels");
 assert.ok(list.findIndex((l) => l.name === "ground beef") < list.findIndex((l) => l.name === "milk"), "grouped in aisle order");
 
 console.log("planner checks passed");
+
+// Instagram: share links tidy to the post, and a caption full of emoji and hashtags reads as a recipe.
+assert.equal(instagramUrl("https://www.instagram.com/reel/DAbc_12-x/?igsh=MWx0dHk="), "https://www.instagram.com/reel/DAbc_12-x/");
+assert.equal(instagramUrl("https://instagram.com/chef.sam/p/Cxyz9/"), "https://www.instagram.com/p/Cxyz9/");
+assert.equal(instagramUrl("https://example.com/p/abc"), "");
+const caption = `Creamy Tuscan Chicken 🍗🔥
+
+Ingredients (serves 4):
+🧄 4 cloves garlic, minced
+🍗 2 chicken breasts
+▪️ 1 cup heavy cream
+½ cup parmesan 🧀
+
+Instructions 👇
+1️⃣ Season and sear the chicken.
+2️⃣ Add garlic and cream.
+Step 3: Stir in the parmesan.
+
+Follow @chef.sam for more 💛
+#dinner #EasyRecipes #chicken`;
+const ogPage = `<html><head><meta property="og:title" content="Sam on Instagram: &quot;Creamy&quot;" /><meta property="og:description" content="1,204 likes, 33 comments - chef.sam on March 3, 2026: &quot;${caption.replace(/'/g, "&#039;")}&quot;. " /></head></html>`;
+for (const r of [parseAny(ogPage, "https://www.instagram.com/reel/DAbc/?igsh=x")[0], parseAny(caption)[0]]) {
+  assert.equal(r.title, "Creamy Tuscan Chicken");
+  assert.deepEqual(r.ingredients.map((i) => [i.amount, i.unit, i.name]), [["4", "cloves", "garlic, minced"], ["2", "", "chicken breasts"], ["1", "cup", "heavy cream"], ["1/2", "cup", "parmesan"]]);
+  assert.deepEqual(r.instructions, ["Season and sear the chicken.", "Add garlic and cream.", "Stir in the parmesan."]);
+  assert.deepEqual(r.tags, ["dinner", "easyrecipes", "chicken"]);
+}
+assert.equal(parseAny(ogPage, "https://www.instagram.com/reel/DAbc/?igsh=x")[0].source, "https://www.instagram.com/reel/DAbc/");
