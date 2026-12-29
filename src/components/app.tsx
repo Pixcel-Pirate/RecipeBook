@@ -6,7 +6,8 @@ import { addToPlan, PlannerView, ShoppingView, today } from "@/components/planne
 import { UpdatePrompt } from "@/components/update";
 import { type ThemeChoice, useTheme } from "@/lib/theme";
 import { emptyKitchen, type Kitchen, type Meal, weekStart, addDays } from "@/lib/plan";
-import { parseAny, type Recipe, toMarkdown } from "@/lib/recipe";
+import { DESKTOP, fetchPage } from "@/lib/desktop";
+import { instagramUrl, parseAny, type Recipe, toMarkdown } from "@/lib/recipe";
 import { cn, useStored } from "@/lib/utils";
 
 const SAMPLE = `Garlic Butter Pasta
@@ -187,19 +188,29 @@ function ImportView({ onSave }: { onSave: (rs: Recipe[]) => void }) {
 
   async function run() {
     setError("");
-    if (text.trim()) {
-      setDrafts(parseAny(text, url.trim()));
+    // A link pasted into the big box on its own counts as the link.
+    const lone = /^https?:\/\/\S+$/.test(text.trim()) ? text.trim() : "";
+    const link = instagramUrl(lone || url) || (lone || url).trim();
+    if (text.trim() && !lone) {
+      setDrafts(parseAny(text, link));
       return;
     }
-    if (!url.trim()) return setError("Paste a recipe or a link first.");
+    if (!link) return setError("Paste a recipe or a link first.");
+    const insta = !!instagramUrl(link);
+    if (insta && !DESKTOP) {
+      if (lone) { setUrl(link); setText(""); } // keep the link as the source while they fetch the caption
+      return setError("A phone or browser can't open Instagram posts for the app. Copy the post's caption (if Instagram won't let you, open the link in your browser and select it there) and paste it in the box above, with the link in the link box. The Windows app can read the link by itself.");
+    }
     setBusy(true);
     try {
-      const page = await (await fetch(url.trim())).text();
-      const [r] = parseAny(page, url.trim());
-      if (!r.ingredients.length) throw new Error("no recipe");
+      const page = DESKTOP ? await fetchPage(link) : await (await fetch(link)).text();
+      const [r] = parseAny(page, link);
+      if (!r.ingredients.length && !r.instructions.length) throw new Error("no recipe");
       setDrafts([r]);
     } catch {
-      setError("That site won't let the app read it directly. Open the recipe page, select all (Ctrl+A), copy, and paste it into the box above. Keep the link in the link box so it's saved as the source.");
+      setError(insta
+        ? "Couldn't read that post. It may be private, or Instagram asked for a sign-in. Copy the post's caption and paste it in the box above instead."
+        : "That site won't let the app read it directly. Open the recipe page, select all (Ctrl+A), copy, and paste it into the box above. Keep the link in the link box so it's saved as the source.");
     } finally {
       setBusy(false);
     }
@@ -216,12 +227,12 @@ function ImportView({ onSave }: { onSave: (rs: Recipe[]) => void }) {
           className="field min-h-64 text-sm"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={"Paste a recipe here: from a website, a message, or your notes. Messy is fine.\n\nA title line, then Ingredients and Instructions headings work best."}
+          placeholder={"Paste a recipe here: from a website, an Instagram caption, a message, or your notes. Messy is fine.\n\nA title line, then Ingredients and Instructions headings work best."}
         />
         <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto]">
           <div className="relative">
             <Link2 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-faint" />
-            <input className="field pl-9" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Recipe link (optional, saved as the source)" aria-label="Recipe link" />
+            <input className="field pl-9" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Recipe or Instagram link (saved as the source)" aria-label="Recipe link" />
           </div>
           <div className="flex gap-2">
             <label className="btn-soft inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg px-4 text-sm font-semibold">

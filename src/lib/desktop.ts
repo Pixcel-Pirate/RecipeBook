@@ -36,3 +36,17 @@ export async function installDesktopUpdate(tag: string) {
   await os.execCommand(`cmd /c start "" ${exe} /S`, { background: true });
   await app.exit();
 }
+
+/**
+ * Reads a web page from the desktop app with curl.exe, which isn't held back by the cross-site rules a page's own fetch is.
+ * Instagram only shows a post's caption to link-preview crawlers when you're signed out, so it asks as one.
+ */
+export async function fetchPage(url: string) {
+  // The address goes inside "…" on a cmd line: refuse quotes, % (cmd expands it) and anything else odd.
+  if (!/^https:\/\/[^\s"%^`<>|\\]+$/.test(url)) throw new Error("unsupported link");
+  await connectDesktop();
+  const agent = /instagram\.com/i.test(new URL(url).hostname) ? "facebookexternalhit/1.1" : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) RecipeBook";
+  const r = await os.execCommand(`cmd /c curl.exe -fsSL --max-time 20 --max-filesize 5000000 -A "${agent}" "${url}"`);
+  if (r.exitCode !== 0) throw new Error(r.stdErr || "download failed");
+  return r.stdOut;
+}
